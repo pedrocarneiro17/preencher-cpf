@@ -1,0 +1,286 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>EVO + Gym Pass — Preenchimento de CPF</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: 'Segoe UI', sans-serif;
+      background: #f0f2f5;
+      padding: 24px;
+      min-height: 100vh;
+    }
+    .container { max-width: 800px; margin: 0 auto; }
+
+    .card {
+      background: #fff;
+      border-radius: 12px;
+      box-shadow: 0 4px 20px rgba(0,0,0,0.08);
+      padding: 36px;
+      margin-bottom: 20px;
+    }
+    h1 { font-size: 1.4rem; color: #1a1a2e; margin-bottom: 6px; }
+    p.sub { color: #666; font-size: 0.88rem; margin-bottom: 28px; }
+
+    .fields { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 20px; }
+    @media (max-width: 560px) { .fields { grid-template-columns: 1fr; } }
+
+    label { display: block; font-weight: 600; color: #333; margin-bottom: 6px; font-size: 0.85rem; }
+    label span { font-weight: 400; color: #999; }
+
+    .file-box {
+      border: 2px dashed #d1d5db;
+      border-radius: 8px;
+      padding: 14px;
+      text-align: center;
+      cursor: pointer;
+      position: relative;
+      transition: border-color 0.2s;
+    }
+    .file-box:hover { border-color: #6366f1; }
+    .file-box input[type="file"] { position: absolute; inset: 0; opacity: 0; cursor: pointer; width: 100%; height: 100%; }
+    .file-box .icon { font-size: 1.6rem; }
+    .file-box .hint { font-size: 0.78rem; color: #aaa; margin-top: 2px; }
+    .file-box .fname { font-size: 0.82rem; color: #6366f1; font-weight: 600; margin-top: 4px; word-break: break-all; }
+
+    button[type="submit"] {
+      width: 100%; padding: 13px;
+      background: #6366f1; color: #fff;
+      border: none; border-radius: 8px;
+      font-size: 0.95rem; font-weight: 600;
+      cursor: pointer; transition: background 0.2s;
+    }
+    button[type="submit"]:hover { background: #4f46e5; }
+    button[type="submit"]:disabled { background: #a5b4fc; cursor: not-allowed; }
+
+    /* resultados */
+    .results { display: none; }
+
+    .summary {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 12px;
+      margin-bottom: 20px;
+    }
+    @media (max-width: 560px) { .summary { grid-template-columns: 1fr; } }
+
+    .stat {
+      border-radius: 10px;
+      padding: 16px;
+      text-align: center;
+    }
+    .stat.green  { background: #ecfdf5; border: 1px solid #6ee7b7; }
+    .stat.yellow { background: #fffbeb; border: 1px solid #fcd34d; }
+    .stat.red    { background: #fef2f2; border: 1px solid #fca5a5; }
+    .stat .num   { font-size: 2rem; font-weight: 700; line-height: 1; }
+    .stat.green .num  { color: #059669; }
+    .stat.yellow .num { color: #d97706; }
+    .stat.red .num    { color: #dc2626; }
+    .stat .lbl   { font-size: 0.78rem; color: #555; margin-top: 4px; }
+
+    .download-btn {
+      display: block; width: 100%;
+      padding: 13px; margin-bottom: 20px;
+      background: #059669; color: #fff;
+      border: none; border-radius: 8px;
+      font-size: 0.95rem; font-weight: 600;
+      cursor: pointer; text-align: center;
+      transition: background 0.2s;
+    }
+    .download-btn:hover { background: #047857; }
+
+    .section-title {
+      font-size: 0.85rem; font-weight: 700;
+      text-transform: uppercase; letter-spacing: 0.05em;
+      color: #555; margin-bottom: 10px;
+      display: flex; align-items: center; gap: 8px;
+      cursor: pointer; user-select: none;
+    }
+    .section-title .arrow { transition: transform 0.2s; display: inline-block; }
+    .section-title.collapsed .arrow { transform: rotate(-90deg); }
+
+    .name-list {
+      list-style: none;
+      border: 1px solid #e5e7eb;
+      border-radius: 8px;
+      overflow: hidden;
+      margin-bottom: 16px;
+      max-height: 260px;
+      overflow-y: auto;
+    }
+    .name-list li {
+      display: flex; justify-content: space-between; align-items: center;
+      padding: 8px 14px;
+      font-size: 0.85rem;
+      border-bottom: 1px solid #f3f4f6;
+    }
+    .name-list li:last-child { border-bottom: none; }
+    .name-list li:nth-child(even) { background: #fafafa; }
+    .name-list .nome { color: #222; }
+    .name-list .cpf  { color: #6366f1; font-family: monospace; font-size: 0.82rem; }
+    .name-list .nf   { color: #dc2626; }
+
+    .badge-sim {
+      font-size: 0.7rem; background: #fffbeb; color: #92400e;
+      border: 1px solid #fcd34d; border-radius: 4px;
+      padding: 1px 5px; margin-left: 6px; white-space: nowrap;
+    }
+    .gym-name  { color: #1e40af; font-weight: 600; }
+    .arrow-match { color: #9ca3af; margin: 0 6px; }
+    .evo-name  { color: #065f46; font-style: italic; }
+  </style>
+</head>
+<body>
+<div class="container">
+  <div class="card">
+    <h1>Preenchimento de CPF — EVO + Gym Pass</h1>
+    <p class="sub">Cruza os dados pelo nome e preenche os CPFs automaticamente.</p>
+
+    <form id="form">
+      <div class="fields">
+        <div>
+          <label>Planilha EVO </label>
+          <div class="file-box">
+            <div class="hint">Clique ou arraste a planilha</div>
+            <div class="fname" id="fname-evo"></div>
+            <input type="file" name="evo" accept=".csv" required id="input-evo" />
+          </div>
+        </div>
+        <div>
+          <label>Planilha Gym Pass</label>
+          <div class="file-box">
+            <div class="hint">Clique ou arraste a planilha</div>
+            <div class="fname" id="fname-gp"></div>
+            <input type="file" name="gympass" accept=".xlsx,.xls" required id="input-gp" />
+          </div>
+        </div>
+      </div>
+      <button type="submit" id="btn">Processar</button>
+    </form>
+  </div>
+
+  <div class="results card" id="results">
+    <div class="summary">
+      <div class="stat green">
+        <div class="num" id="n-exatos">0</div>
+        <div class="lbl">Nome exato</div>
+      </div>
+      <div class="stat yellow">
+        <div class="num" id="n-sim">0</div>
+        <div class="lbl">Por similaridade</div>
+      </div>
+      <div class="stat red">
+        <div class="num" id="n-nf">0</div>
+        <div class="lbl">Não encontrados no EVO</div>
+      </div>
+    </div>
+
+    <div id="deteccao" style="font-size:0.8rem;color:#666;margin-bottom:16px;line-height:1.7;"></div>
+
+    <button class="download-btn" id="download-btn">⬇ Baixar Gym Pass Atualizado</button>
+
+    <div id="sec-sim">
+      <div class="section-title" onclick="toggle('sec-sim')">
+        <span class="arrow">▼</span> Correspondidos por similaridade
+      </div>
+      <ul class="name-list" id="list-sim"></ul>
+    </div>
+
+    <div id="sec-nf">
+      <div class="section-title" onclick="toggle('sec-nf')">
+        <span class="arrow">▼</span> Não encontrados no EVO
+      </div>
+      <ul class="name-list" id="list-nf"></ul>
+    </div>
+  </div>
+</div>
+
+<script>
+  let arquivoB64 = null;
+
+  function bindFile(inputId, nameId) {
+    document.getElementById(inputId).addEventListener('change', function () {
+      document.getElementById(nameId).textContent = this.files[0]?.name || '';
+    });
+  }
+  bindFile('input-evo', 'fname-evo');
+  bindFile('input-gp',  'fname-gp');
+
+  function toggle(secId) {
+    const sec = document.getElementById(secId);
+    const title = sec.querySelector('.section-title');
+    const list  = sec.querySelector('.name-list');
+    const collapsed = title.classList.toggle('collapsed');
+    list.style.display = collapsed ? 'none' : '';
+  }
+
+  document.getElementById('form').addEventListener('submit', async function (e) {
+    e.preventDefault();
+    const btn = document.getElementById('btn');
+    btn.disabled = true;
+    btn.textContent = 'Processando...';
+    document.getElementById('results').style.display = 'none';
+
+    try {
+      const res = await fetch('/processar', { method: 'POST', body: new FormData(this) });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.erro || 'Erro desconhecido');
+
+      arquivoB64 = data.arquivo;
+
+      // document.getElementById('deteccao').innerHTML =
+      //   `<b>EVO</b> (${data.tipo_evo}): nome → <code>${data.col_nome_evo}</code> &nbsp;|&nbsp; CPF → <code>${data.col_cpf_evo}</code><br>` +
+      //   `<b>Gym Pass</b> (${data.tipo_gp}): nome → <code>${data.col_nome_gp}</code> &nbsp;|&nbsp; CPF → <code>${data.col_cpf_gp}</code>`;
+
+      document.getElementById('n-exatos').textContent = data.exatos.length;
+      document.getElementById('n-sim').textContent    = data.similaridade.length;
+      document.getElementById('n-nf').textContent     = data.nao_encontrados.length;
+
+      // Lista similaridade
+      const listSim = document.getElementById('list-sim');
+      listSim.innerHTML = data.similaridade.length
+        ? data.similaridade.map(r =>
+            `<li>
+              <span class="nome">
+                <span class="gym-name">${r.nome_gym}</span>
+                <span class="arrow-match">→</span>
+                <span class="evo-name">${r.nome_evo}</span>
+              </span>
+              <span class="cpf">${r.cpf}</span>
+            </li>`
+          ).join('')
+        : '<li><span style="color:#999">Nenhum</span></li>';
+
+      // Lista não encontrados
+      const listNf = document.getElementById('list-nf');
+      listNf.innerHTML = data.nao_encontrados.length
+        ? data.nao_encontrados.map(n =>
+            `<li><span class="nf">✗ ${n}</span></li>`
+          ).join('')
+        : '<li><span style="color:#999">Nenhum — todos encontrados!</span></li>';
+
+      document.getElementById('results').style.display = 'block';
+    } catch (err) {
+      alert('Erro: ' + err.message);
+    } finally {
+      btn.disabled = false;
+      btn.textContent = 'Processar';
+    }
+  });
+
+  document.getElementById('download-btn').addEventListener('click', function () {
+    if (!arquivoB64) return;
+    const bin = atob(arquivoB64);
+    const arr = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
+    const blob = new Blob([arr], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'gympass_atualizado.xlsx';
+    a.click();
+  });
+</script>
+</body>
+</html>
